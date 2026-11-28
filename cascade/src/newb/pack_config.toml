@@ -1,0 +1,42 @@
+name = "newb x cascade"
+version = [0, 16, 57]
+min_supported_mc_version = [1, 26, 60]
+description = '''
+§c%w
+§7- newb x cascade: soft, lightweight, cascading colors
+%v
+'''
+authors = ["devendrn", "your_name"]
+url = "https://newb-shader.devendrn.com/"
+uuid = "248b5df5-6961-431b-b3b5-01265e36cd88"
+materials = ["Actor", "ActorGlint", "ActorMultiTexture", "Clouds", "EndSky", "ItemInHandColor", "ItemInHandColorGlint", "ItemInHandTextured", "RenderChunk","Sky", "Stars", "SunMoon", "Weather"]
+
+[info]
+copyright = '''
+newb x cascade is a derivative of newb x legacy (https://github.com/devendrn/newb-x-mcbe),
+copyright (c) 2024 devendrn, used under the mit license (see license.newb-x-mcbe).
+modifications copyright © 2026 your_name.
+'''
+credits = '''
+'''
+
+[[subpack]]
+define = "extreme"
+materials = ["Sky", "Clouds", "RenderChunk"]
+description = '''
+extreme
+'''
+
+[[subpack]]
+define = "low"
+materials = ["Sky", "Clouds", "RenderChunk", "Weather"]
+description = '''
+low
+'''
+
+[[subpack]]
+define = "default"
+materials = []
+description = '''
+default
+'''

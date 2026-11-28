@@ -5,7 +5,7 @@
 #include "noise.h"
 #include "sky.h"
 
-// simple clouds 2D noise
+
 float cloudNoise2D(vec2 p, highp float t, float rain) {
   t *= NL_CLOUD1_SPEED;
   p += t;
@@ -26,7 +26,7 @@ float cloudNoise2D(vec2 p, highp float t, float rain) {
   return n*n;
 }
 
-// simple clouds
+
 vec4 renderCloudsSimple(nl_skycolor skycol, vec3 pos, highp float t, float rain) {
   pos.xz *= NL_CLOUD1_SCALE;
   float d = cloudNoise2D(pos.xz, t, rain);
@@ -36,8 +36,8 @@ vec4 renderCloudsSimple(nl_skycolor skycol, vec3 pos, highp float t, float rain)
   return col;
 }
 
-// rounded clouds
-// rounded clouds 3D density map
+
+
 float cloudDf(vec3 pos, float rain, vec2 boxiness) {
   boxiness *= 0.999;
   vec2 p0 = floor(pos.xz);
@@ -45,15 +45,15 @@ float cloudDf(vec3 pos, float rain, vec2 boxiness) {
   u *= u*(3.0 - 2.0*u);
 
   vec4 r = vec4(rand(p0), rand(p0+vec2(1.0,0.0)), rand(p0+vec2(1.0,1.0)), rand(p0+vec2(0.0,1.0)));
-  r = smoothstep(0.1001+0.2*rain, 0.1+0.2*rain*rain, r); // rain transition
+  r = smoothstep(0.1001+0.2*rain, 0.1+0.2*rain*rain, r); 
 
   float n = mix(mix(r.x,r.y,u.x), mix(r.w,r.z,u.x), u.y);
 
-  // round y
+ 
   n *= 1.0 - 1.5*smoothstep(boxiness.y, 2.0 - boxiness.y, 2.0*abs(pos.y-0.5));
 
 
-  n = max(1.25*(n-0.2), 0.0); // smoothstep(0.2, 1.0, n)
+  n = max(1.25*(n-0.2), 0.0); 
   n *= n*(3.0 - 2.0*n);
   return n;
 }
@@ -66,12 +66,12 @@ vec4 renderCloudsRounded(
   float height = 7.0*mix(thickness, thickness_rain, rain);
   float stepsf = float(steps);
 
-  // scaled ray offset
+  
   vec3 deltaP;
   deltaP.y = 1.0;
   deltaP.xz = height*scale*vDir.xz/(0.02+0.98*abs(vDir.y));
 
-  // local cloud pos
+ 
   vec3 pos;
   pos.y = 0.0;
   pos.xz = scale*(vPos.xz + vec2(1.0,0.5)*(time*speed));
@@ -79,7 +79,7 @@ vec4 renderCloudsRounded(
 
   deltaP /= -stepsf;
 
-  // alpha, gradient
+  
   vec2 d = vec2(0.0,1.0);
   for (int i=1; i<=steps; i++) {
     float m = cloudDf(pos, rain, boxiness);
@@ -90,7 +90,7 @@ vec4 renderCloudsRounded(
   d.x *= smoothstep(0.03, 0.1, d.x);
   d.x /= (stepsf/density) + d.x;
 
-  if (vPos.y < 0.0) { // view from top
+  if (vPos.y < 0.0) { 
     d.y = 1.0 - d.y;
   }
 
@@ -105,7 +105,7 @@ float cloudsNoiseVr(vec2 p, float t) {
   n *= fastVoronoi2(3.0*p + t, 1.5);
   n *= fastVoronoi2(9.0*p + t, 0.4);
   n *= fastVoronoi2(27.0*p + t, 0.1);
-  //n *= fastVoronoi2(82.0*pos + t, 0.02); // more quality
+  
   return n*n;
 }
 
@@ -113,23 +113,22 @@ vec4 renderClouds(vec2 p, float t, float rain, vec3 horizonCol, vec3 zenithCol, 
   p *= scale;
   t *= velocity;
 
-  // layer 1
+
   float a = cloudsNoiseVr(p, t);
   float b = cloudsNoiseVr(p + NL_CLOUD3_SHADOW_OFFSET*scale, t);
 
-  // layer 2
+
   p = 1.4 * p.yx + vec2(7.8, 9.2);
   t *= 0.5;
   float c = cloudsNoiseVr(p, t);
   float d = cloudsNoiseVr(p + NL_CLOUD3_SHADOW_OFFSET*scale, t);
 
-  // higher = less clouds thickness
-  // lower separation betwen x & y = sharper
+  
   vec2 tr = vec2(0.6, 0.7) - 0.12*rain;
   a = smoothstep(tr.x, tr.y, a);
   c = smoothstep(tr.x, tr.y, c);
 
-  // shadow
+ 
   b *= smoothstep(0.2, 0.8, b);
   d *= smoothstep(0.2, 0.8, d);
 
@@ -142,7 +141,6 @@ vec4 renderClouds(vec2 p, float t, float rain, vec3 horizonCol, vec3 zenithCol, 
   return col;
 }
 
-// aurora is rendered on clouds layer
 #ifdef NL_AURORA
 vec4 renderAurora(vec3 p, float t, float rain, float dayFactor) {
   t *= NL_AURORA_VELOCITY;

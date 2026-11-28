@@ -1,0 +1,39 @@
+name: cascade-mcpack
+run-name: "cascade mcpack ${{ inputs.platform }} v${{ inputs.subversion }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      subversion:
+        description: "sub-version number"
+        required: true
+        type: number
+      platform:
+        description: "target platform"
+        required: true
+        default: android
+        type: choice
+        options: [android, ios]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: "pip"
+      - uses: actions/cache@v6
+        with:
+          key: env-files-linux-laz
+          path: |
+            ${{ github.workspace }}/tool/data
+      - run: pip install -r requirements.txt
+      - run: |
+          ./build.sh setup
+          ./build.sh pack -p ${{ inputs.platform }} -v ${{ inputs.subversion }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: newb-x-cascade-${{ inputs.platform }}-${{ inputs.subversion }}
+          path: build/*.mcpack
