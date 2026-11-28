@@ -1,9 +1,9 @@
-name = "newb x cascade"
+name = "Newb X Cascade"
 version = [0, 1, 0]
 min_supported_mc_version = [1, 26, 60]
 description = '''
 §c%w
-§7- a blessing shader
+§7A blessing shader
 %v
 '''
 authors = ["devendrn", "maybecreaks"]
@@ -13,29 +13,29 @@ materials = ["Actor", "ActorGlint", "ActorMultiTexture", "Clouds", "EndSky", "It
 
 [info]
 copyright = '''
-newb x cascade is a derivative of newb x legacy (https://github.com/devendrn/newb-x-mcbe),
-copyright (c) 2024 devendrn, used under the mit license (see license.newb-x-mcbe).
+Newb X Cascade is a derivative of Newb X Legacy (https://github.com/devendrn/newb-x-mcbe),
+copyright (c) 2024 devendrn, used under the MIT license.
 modifications copyright © 2026 creaks.
 '''
 credits = '''
 '''
 
 [[subpack]]
-define = "extreme"
+define = "High"
 materials = ["Sky", "Clouds", "RenderChunk"]
 description = '''
 extreme
 '''
 
 [[subpack]]
-define = "low"
+define = "Low"
 materials = ["Sky", "Clouds", "RenderChunk", "Weather"]
 description = '''
 low
 '''
 
 [[subpack]]
-define = "default"
+define = "Default"
 materials = []
 description = '''
 default
