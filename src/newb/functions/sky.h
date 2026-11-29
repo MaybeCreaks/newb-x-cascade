@@ -10,7 +10,6 @@ struct nl_skycolor {
   vec3 horizonEdge;
 };
 
-// rainbow spectrum
 vec3 spectrum(float x) {
   vec3 s = vec3(x-0.5, x, x+0.5);
   s = smoothstep(1.0,0.0,abs(s));
@@ -37,6 +36,22 @@ nl_skycolor nlEndSkyColors(nl_environment env) {
   return s;
 }
 
+nl_skycolor nlNetherSkyColors(nl_environment env) {
+  nl_skycolor s;
+  s.zenith = cc_nether_zenith_col;
+  s.horizon = cc_nether_horizon_col;
+  s.horizonEdge = cc_nether_edge_col;
+  return s;
+}
+
+vec3 nlNetherFog(vec3 fogCol, vec3 viewDir) {
+  vec3 f = colorCorrectionInv(fogCol);
+  float h = clamp(0.5 - 0.5*viewDir.y, 0.0, 1.0);
+  vec3 hue = f/(luminance(f) + 0.0001);
+  vec3 base = mix(cc_nether_fog_low, cc_nether_fog_high, h);
+  return base*mix(vec3_splat(1.0), hue, cc_nether_biome_keep)*cc_nether_fog_gain;
+}
+
 nl_skycolor nlOverworldSkyColors(nl_environment env) {
   nl_skycolor s;
   float f = 1.0 + 2.0*(1.0-max(-env.dayFactor, 0.0));
@@ -59,6 +74,12 @@ nl_skycolor nlOverworldSkyColors(nl_environment env) {
   s.horizon = mix(s.horizon, NL_RAIN_HORIZON_COL*hh, rainMix);
   s.horizonEdge = mix(s.horizonEdge, s.horizon, env.rainFactor);
 
+  float desert = env.desert*(1.0 - env.rainFactor)*smoothstep(-0.1, 0.25, env.dayFactor);
+  s.zenith = mix(s.zenith, cc_desert_zenith_col*(luminance(s.zenith)/luminance(NL_DAY_ZENITH_COL)), desert);
+  float desertLum = luminance(s.horizon)/luminance(NL_DAY_HORIZON_COL);
+  s.horizon = mix(s.horizon, cc_desert_horizon_col*desertLum, desert);
+  s.horizonEdge = mix(s.horizonEdge, cc_desert_edge_col*desertLum, desert);
+
   if (env.underwater) {
     vec3 underwaterFog = env.fogCol*env.fogCol*NL_UNDERWATER_TINT;
     s.zenith = mix(2.0*underwaterFog, underwaterFog*zh, 0.8);
@@ -73,9 +94,11 @@ nl_skycolor nlSkyColors(nl_environment env) {
   if (env.end) {
     return nlEndSkyColors(env);
   }
+  if (env.nether) {
+    return nlNetherSkyColors(env);
+  }
   return nlOverworldSkyColors(env);
 }
-
 
 vec3 renderOverworldSky(nl_skycolor skyCol, nl_environment env, vec3 viewDir, bool isSkyPlane) {
   float avy = abs(viewDir.y);
@@ -101,7 +124,7 @@ vec3 renderOverworldSky(nl_skycolor skyCol, nl_environment env, vec3 viewDir, bo
   gradient2 = mix(gradient2, 1.0, mg8);
 
   float dawnFactor = 1.0-env.dayFactor*env.dayFactor;
-  float df = mix(1.0, g2.x, dawnFactor*dawnFactor);
+  float df = mix(1.0, mix(cc_dawn_spread, 1.0, g2.x), dawnFactor*dawnFactor);
   vec3 sky = mix(skyCol.horizon, skyCol.horizonEdge, gradient1*df*df);
   sky = mix(skyCol.zenith, sky, gradient2*df);
 
@@ -114,6 +137,28 @@ vec3 renderOverworldSky(nl_skycolor skyCol, nl_environment env, vec3 viewDir, bo
     source *= source;
     sky *= 1.0 + 15.0*source*(1.0-env.rainFactor);
   }
+
+  float dawnAmt = 1.0 - env.dayFactor*env.dayFactor;
+  dawnAmt *= dawnAmt;
+  dawnAmt *= dawnAmt;
+  dawnAmt *= 1.0 - env.rainFactor;
+
+  vec2 sxz = vec2(env.sunDir.x, env.sunDir.z);
+  vec2 vxz = vec2(viewDir.x, viewDir.z);
+  float side = dot(vxz, sxz)/((length(vxz) + 0.0001)*(length(sxz) + 0.0001));
+
+  float belt = smoothstep(-0.02, 0.1, viewDir.y)*smoothstep(0.5, 0.12, viewDir.y);
+  belt *= smoothstep(0.3, -0.7, side);
+  sky += cc_dawn_belt_col*(belt*dawnAmt);
+
+  float glow = g4.x*mask;
+  sky += cc_dawn_glow_col*(glow*glow*dawnAmt*(1.0 + 2.0*g8.x));
+
+  float dayAmt = max(env.dayFactor, 0.0)*(1.0 - env.rainFactor)*(1.0 - dawnAmt);
+  sky += cc_day_glow_col*(glow*dayAmt);
+
+  float nightAmt = clamp(-2.0*env.dayFactor, 0.0, 1.0)*(1.0 - env.rainFactor);
+  sky += cc_night_glow_col*(gradient1*nightAmt);
 
   #ifdef NL_RAINBOW
     if (!env.underwater) {
@@ -128,27 +173,30 @@ vec3 renderOverworldSky(nl_skycolor skyCol, nl_environment env, vec3 viewDir, bo
   return sky;
 }
 
+float cc_end_beam(float a, float c, float w) {
+  float d = a - c;
+  d -= 6.2831853*floor(d/6.2831853 + 0.5);
+  return exp(-d*d/(w*w));
+}
+
 vec3 renderEndSky(vec3 horizonCol, vec3 zenithCol, vec3 viewDir, float t) {
   t *= 0.1;
   float a = atan2(viewDir.x, viewDir.z);
+  float y = viewDir.y;
 
-  float n1 = 0.5 + 0.5*sin(3.0*a + t + 10.0*viewDir.x*viewDir.y);
-  float n2 = 0.5 + 0.5*sin(5.0*a + 0.5*t + 5.0*n1 + 0.1*sin(40.0*a -4.0*t));
-
-  float waves = 0.7*n2*n1 + 0.3*n1;
-
-  float grad = 0.5 + 0.5*viewDir.y;
-  float streaks = waves*(1.0 - grad*grad*grad);
-  streaks += (1.0-streaks)*smoothstep(1.0-waves, -1.0, viewDir.y);
-
-  float f = 0.3*streaks + 0.7*smoothstep(1.0, -0.5, viewDir.y);
-  float h = streaks*streaks;
-  float g = h*h;
-  g *= g;
-
+  float f = smoothstep(1.0, -0.4, y);
   vec3 sky = mix(zenithCol, horizonCol, f*f);
-  sky += (0.1*streaks + 2.0*g*g*g + h*h*h)*vec3(2.0,0.5,0.0);
-  sky += 0.25*streaks*spectrum(sin(2.0*viewDir.x*viewDir.y+t));
+
+  float hg = 1.0 - smoothstep(0.0, 0.5, abs(y));
+  sky += cc_end_glow_col*(hg*hg);
+
+  float rise = smoothstep(-0.05, 0.08, y)*(1.0 - smoothstep(0.3, 1.0, y));
+  float beams = cc_end_beam(a, 0.7, 0.09)*(0.6 + 0.4*sin(3.0*t + 0.3));
+  beams += cc_end_beam(a, 1.9, 0.12)*(0.6 + 0.4*sin(2.3*t + 1.7));
+  beams += cc_end_beam(a, 3.1, 0.08)*(0.6 + 0.4*sin(3.7*t + 2.9));
+  beams += cc_end_beam(a, 4.2, 0.1)*(0.6 + 0.4*sin(2.9*t + 4.1));
+  beams += cc_end_beam(a, 5.3, 0.09)*(0.6 + 0.4*sin(3.3*t + 5.3));
+  sky += cc_end_beam_col*(beams*rise);
 
   return sky;
 }
@@ -162,27 +210,13 @@ vec3 nlRenderSky(nl_skycolor skycol, nl_environment env, vec3 viewDir, float t, 
   } else {
     sky = renderOverworldSky(skycol, env, viewDir, isSkyPlane);
     #ifdef NL_UNDERWATER_STREAKS
-      // if (env.underwater) {
-      //   float a = atan2(viewDir.x, viewDir.z);
-      //   float grad = 0.5 + 0.5*viewDir.y;
-      //   grad *= grad;
-      //   float spread = (0.5 + 0.5*sin(3.0*a + 0.2*t + 2.0*sin(5.0*a - 0.4*t)));
-      //   spread *= (0.5 + 0.5*sin(3.0*a - sin(0.5*t)))*grad;
-      //   spread += (1.0-spread)*grad;
-      //   float streaks = spread*spread;
-      //   streaks *= streaks;
-      //   streaks = (spread + 3.0*grad*grad + 4.0*streaks*streaks);
-      //   sky += 2.0*streaks*skycol.horizon;
-      // }
     #endif
   }
 
   return sky;
 }
 
-// shooting star
 vec3 nlRenderShootingStar(vec3 viewDir, vec3 FOG_COLOR, float t) {
-  // transition vars
   float h = t / (NL_SHOOTING_STAR_DELAY + NL_SHOOTING_STAR_PERIOD);
   float h0 = floor(h);
   t = (NL_SHOOTING_STAR_DELAY + NL_SHOOTING_STAR_PERIOD) * (h-h0);
@@ -191,7 +225,6 @@ vec3 nlRenderShootingStar(vec3 viewDir, vec3 FOG_COLOR, float t) {
   float t1 = 1.0-t0;
   t1 *= t1; t1 *= t1; t1 *= t1;
 
-  // randomize size, rotation, add motion, add skew
   float r = fract(sin(h0) * 43758.545313);
   float a = 6.2831*r;
   float cosa = cos(a);
@@ -202,19 +235,17 @@ vec3 nlRenderShootingStar(vec3 viewDir, vec3 FOG_COLOR, float t) {
   uv.x -= 2.0*r + 3.5;
   uv.y += viewDir.y * 3.0;
 
-  // draw star
-  float g = 1.0-min(abs((uv.x-0.95))*20.0, 1.0); // source glow
-  float s = 1.0-min(abs(8.0*uv.y), 1.0); // line
-  s *= s*s*smoothstep(-1.0+1.96*t1, 0.98-t, uv.x); // decay tail
-  s *= s*s*smoothstep(1.0, 0.98-t0, uv.x); // decay source
-  s *= 1.0-t1; // fade in
-  s *= 1.0-t0; // fade out
+  float g = 1.0-min(abs((uv.x-0.95))*20.0, 1.0);
+  float s = 1.0-min(abs(8.0*uv.y), 1.0);
+  s *= s*s*smoothstep(-1.0+1.96*t1, 0.98-t, uv.x);
+  s *= s*s*smoothstep(1.0, 0.98-t0, uv.x);
+  s *= 1.0-t1;
+  s *= 1.0-t0;
   s *= 0.7 + 16.0*g*g;
-  s *= max(1.0-FOG_COLOR.r-FOG_COLOR.g-FOG_COLOR.b, 0.0); // fade out during day
+  s *= 1.0 - smoothstep(0.35, 0.75, FOG_COLOR.g);
   return s*vec3(0.8, 0.9, 1.0);
 }
 
-// Galaxy stars - needs further optimization
 vec3 nlRenderGalaxy(vec3 vdir, vec3 fogColor, nl_environment env, float t) {
   if (env.underwater) {
     return vec3_splat(0.0);
@@ -222,25 +253,21 @@ vec3 nlRenderGalaxy(vec3 vdir, vec3 fogColor, nl_environment env, float t) {
 
   t *= NL_GALAXY_SPEED;
 
-  // rotate space
   float cosb = sin(0.2*t);
   float sinb = cos(0.2*t);
   vdir.xy = mul(mat2(cosb, sinb, -sinb, cosb), vdir.xy);
 
-  // noise
   float n0 = 0.5 + 0.5*sin(5.0*vdir.x)*sin(5.0*vdir.y - 0.5*t)*sin(5.0*vdir.z + 0.5*t);
   float n1 = noise3D(15.0*vdir + sin(0.85*t + 1.3));
   float n2 = noise3D(50.0*vdir + 1.0*n1 + sin(0.7*t + 1.0));
   float n3 = noise3D(200.0*vdir - 10.0*sin(0.4*t + 0.500));
 
-  // stars
   n3 = smoothstep(0.04,0.3,n3+0.02*n2);
   float gd = vdir.x + 0.1*vdir.y + 0.1*sin(10.0*vdir.z + 0.2*t);
   float st = n1*n2*n3*n3*(1.0+70.0*gd*gd);
   st = (1.0-st)/(1.0+400.0*st);
   vec3 stars = (0.8 + 0.2*sin(vec3(8.0,6.0,10.0)*(2.0*n1+0.8*n2) + vec3(0.0,0.4,0.82)))*st;
 
-  // glow
   float gfmask = abs(vdir.x)-0.15*n1+0.04*n2+0.25*n0;
   float gf = 1.0 - (vdir.x*vdir.x + 0.03*n1 + 0.2*n0);
   gf *= gf;
@@ -255,6 +282,5 @@ vec3 nlRenderGalaxy(vec3 vdir, vec3 fogColor, nl_environment env, float t) {
 
   return stars*(1.0-env.rainFactor);
 }
-
 
 #endif

@@ -11,6 +11,9 @@
     },
     "the_end": {
       "fog_identifier": "newb:fog_the_end"
+    },
+    "desert": {
+      "fog_identifier": "newb:fog_desert"
     }
   }
 }

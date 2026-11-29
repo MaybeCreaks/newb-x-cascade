@@ -11,8 +11,8 @@ $output v_color0
 #include <bgfx_shader.sh>
 #include <newb/main.sh>
 
-// uniform vec4 CloudColor;
 uniform vec4 FogAndDistanceControl;
+uniform vec4 FogColor;
 uniform vec4 ViewPositionAndTime;
 uniform vec4 TimeOfDay;
 uniform vec4 CameraPosition;
@@ -35,6 +35,7 @@ void main() {
   env.end = false;
   env.nether = false;
   env.underwater = false;
+  env.desert = cc_detect_desert(FogColor.rgb, FogAndDistanceControl.xy);
   env.rainFactor = rain;
   env = calculateSunParams(env, TimeOfDay.x);
 
@@ -50,15 +51,10 @@ void main() {
       pos.y *= (NL_CLOUD0_THICKNESS + rain*(NL_CLOUD0_RAIN_THICKNESS - NL_CLOUD0_THICKNESS));
       worldPos = mul(model, vec4(pos, 1.0)).xyz;
 
-      color.rgb = skycol.zenith + skycol.horizonEdge;
-      color.rgb += dot(color.rgb, vec3(0.3,0.4,0.3))*a_position.y;
-      color.rgb *= 1.0 - 0.8*rain;
+      color.rgb = nlCloudBox(skycol, a_position.y, rain, env.dayFactor);
       color.rgb = colorCorrection(color.rgb);
       color.a = NL_CLOUD0_OPACITY * fog_fade(worldPos.xyz);
 
-      // clouds.png has two non-overlaping layers:
-      // r=unused, g=layers, b=reference, a=unused
-      // g=0 (layer 0), g=1 (layer 1)
       bool isL2 = a_color0.g > 0.5 * a_color0.b;
       if (isL2) {
         #ifdef NL_CLOUD0_MULTILAYER
@@ -74,7 +70,6 @@ void main() {
 
       float fade = fog_fade(worldPos.xyz);
       #if NL_CLOUD_TYPE == 1
-        // make cloud plane spherical
         float len = length(worldPos.xz)*0.01;
         worldPos.y -= len*len*clamp(0.2*worldPos.y, -1.0, 1.0);
 
@@ -83,7 +78,6 @@ void main() {
 
         color = renderCloudsSimple(skycol, cloudPos, t, rain);
 
-        // cloud depth
         worldPos.y -= NL_CLOUD1_DEPTH*color.a*3.3;
 
         color.a *= NL_CLOUD1_OPACITY;
@@ -94,12 +88,12 @@ void main() {
 
         color.a *= fade;
         color.rgb = colorCorrection(color.rgb);
-      #else // NL_CLOUD_TYPE 2
+      #else
         v_dayFactor = env.dayFactor;
         v_color1 = vec4(skycol.zenith, rain);
         v_color2 = vec4(skycol.horizonEdge, ViewPositionAndTime.w);
         color = vec4(worldPos, fade);
-      #endif 
+      #endif
     #endif
 
     v_color0 = color;

@@ -45,7 +45,6 @@ vec3 nlLighting(
   float lum = 0.0;
 
   if (env.nether || env.end) {
-    // nether & end lighting
 
     light = env.end ? NL_END_AMBIENT : NL_NETHER_AMBIENT;
     light *= gameBrightness;
@@ -54,7 +53,6 @@ vec3 nlLighting(
     light += skycol.horizon/(1.0+lum);
 
   } else {
-    // overworld lighting
     float nightFactor = step(env.dayFactor, 0.0);
     float dawnFactor = 1.0-env.dayFactor*env.dayFactor;
     dawnFactor *= dawnFactor*dawnFactor;
@@ -66,10 +64,9 @@ vec3 nlLighting(
     sunLightAttenuation = mix(1.0, sunLightAttenuation*sunLightAttenuation, dawnFactor);
     sunLightAttenuation *= 1.0-0.4*env.rainFactor;
 
-    // shadow cast by sun light
-    float shadow = step(0.93, uv1.y);
+    float shadow = smoothstep(cc_shadow_lo, cc_shadow_hi, uv1.y);
     shadow = max(shadow, (1.0 - NL_SHADOW_INTENSITY + (0.6*NL_SHADOW_INTENSITY*nightIntensity))*lit.y);
-    shadow *= shade > 0.8 ? 1.0 : 0.8;
+    shadow *= mix(cc_face_shade, 1.0, smoothstep(0.55, 0.95, shade));
     #if defined(NL_CLOUD_SHADOW) && (NL_CLOUD_TYPE == 1 || NL_CLOUD_TYPE == 2)
       vec3 mainLightDir = env.sunDir.y > 0.0 ? env.sunDir : env.moonDir;
       vec3 gPos = wPos + CAMERA_POS;
@@ -80,39 +77,34 @@ vec3 nlLighting(
       cloudFade *= (1.0-dawnFactor*dawnFactor)*clamp(-0.12*(cloudRelativeHeight-7.0), 0.0, 1.0);
       float cmask;
       #if NL_CLOUD_TYPE == 1
-        // shadow cast by simple clouds
         cmask = cloudNoise2D(projectedPos*NL_CLOUD1_SCALE, t, env.rainFactor)*cloudFade;
       #elif NL_CLOUD_TYPE == 2
-        // shadow cast by rounded clouds  
         projectedPos = NL_CLOUD2_SCALE * (projectedPos + vec2(1.0, 0.5) * (t * NL_CLOUD2_VELOCITY));
         cmask = cloudDf(vec3(projectedPos.x, 0.5, projectedPos.y), env.rainFactor, NL_CLOUD2_SHAPE)*cloudFade;
       #endif
       shadow *= 0.3 + 0.7*smoothstep(0.6, 0.0, cmask);
     #endif
 
-    // direct light from top
     light = (NL_SUNLIGHT_INTENSITY*shadow*sunLightAttenuation)*sunLightTint(env.dayFactor, env.rainFactor);
 
-    // sky ambient
     lum = luminance(light);
     light += (skycol.horizon + skycol.zenith)*(uv1.y/(1.0+lum));
 
+    float inShadow = clamp(1.0 - shadow, 0.0, 1.0);
+    light += cc_shadow_tint*(inShadow*uv1.y*(1.0 - 0.8*dawnFactor));
+
   }
 
-  // torch light
   lum = luminance(light);
   light += torchLight/(1.0+lum);
 
-  // game min brightness
   if (!(env.nether || env.end)) {
     lum = luminance(light);
     light += vec3_splat(gameBrightness*(NL_MIN_LIGHTING_BOOST/(1.0+lum)));
   }
 
-  // darken at crevices
   light *= COLOR.g > 0.35 ? 1.0 : 0.8;
 
-  // brighten tree leaves
   if (isTree) {
     light *= 1.25;
   }
@@ -137,11 +129,12 @@ vec3 nlEntityLighting(nl_skycolor skycol, nl_environment env, vec3 pos, vec4 nor
   float tl = tileLightCol.r;
   float lum;
   vec3 light;
+  vec3 N = normalize(mul(world, normal)).xyz;
+  vec3 V = normalize(-wPos);
   if (env.nether || env.end) {
     tl = max(tl-0.6, 0.0);
     tl *= 21.0*tl;
 
-    // nether & end lighting
     light = env.end ? NL_END_AMBIENT : NL_NETHER_AMBIENT;
     light *= min(tileLightCol.b, 0.25);
 
@@ -162,17 +155,15 @@ vec3 nlEntityLighting(nl_skycolor skycol, nl_environment env, vec3 pos, vec4 nor
     sunLightAttenuation = mix(1.0, sunLightAttenuation*sunLightAttenuation, dawnFactor);
     sunLightAttenuation *= 1.0-0.5*env.rainFactor;
 
-    // direct light from top
     light = (NL_SUNLIGHT_INTENSITY*l*sunLightAttenuation)*sunLightTint(env.dayFactor, env.rainFactor);
-    vec3 N = normalize(mul(world, normal)).xyz;
     light *= 0.9 + max(N.y, 0.0);
+    vec3 keyDir = env.sunDir.y > 0.0 ? env.sunDir : env.moonDir;
+    light += sunLightTint(env.dayFactor, env.rainFactor)*(cc_entity_key*max(dot(N, keyDir), 0.0)*l);
 
-    // sky ambient
     lum = luminance(light);
     light += (skycol.horizon + skycol.zenith)*(l/(1.0+lum));
   }
 
-  // torch light
   vec3 torchColor;
   if (env.underwater) {
     torchColor = NL_UNDERWATER_TORCH_COL;
@@ -187,7 +178,6 @@ vec3 nlEntityLighting(nl_skycolor skycol, nl_environment env, vec3 pos, vec4 nor
   lum = luminance(light);
   light += torchColor*(smoothstep(0.1, 0.0, tileLightCol.b-tileLightCol.r)*NL_TORCHLIGHT_INTENSITY*tl/(1.0+lum));
 
-  // game min brightness
   lum = luminance(light);
   if (!(env.nether || env.end)) {
     lum = luminance(light);
@@ -200,6 +190,11 @@ vec3 nlEntityLighting(nl_skycolor skycol, nl_environment env, vec3 pos, vec4 nor
     light += 0.8*NL_UNDERWATER_BRIGHTNESS + NL_CAUSTIC_INTENSITY*caustics*(0.1 + tl);
     light *= mix(normalize(skycol.horizon), vec3_splat(0.5), tileLightCol.b*0.2);
   }
+
+  vec3 rimCol = env.end ? cc_end_rim_col : (env.nether ? cc_nether_rim_col : skycol.horizonEdge);
+  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+  light += rimCol*(cc_entity_rim*rim*(0.4 + 0.6*l));
+  light = mix(vec3_splat(luminance(light)), light, cc_entity_sat)*cc_entity_gain;
 
   lum = luminance(light);
   light += vec3_splat(overlayCol.a*(1.5/(1.0+lum)));
@@ -229,5 +224,24 @@ vec4 nlLavaNoise(vec3 gPos, float t) {
   n *= n;
   return vec4(mix(vec3(0.7, 0.4, 0.0)*smoothstep(-0.1, 0.5, n), vec3_splat(1.5), n*n),n);
 }
+
+#ifdef cc_dir_shadow
+vec3 cc_directional_shadow(vec3 n, vec2 uv1, nl_environment env) {
+  float wSun = smoothstep(-0.12, 0.2, env.sunDir.y);
+  float wMoon = cc_dir_moon*smoothstep(-0.12, 0.2, env.moonDir.y);
+  float litSun = smoothstep(cc_dir_ndl_lo, cc_dir_ndl_hi, dot(n, env.sunDir));
+  float litMoon = smoothstep(cc_dir_ndl_lo, cc_dir_ndl_hi, dot(n, env.moonDir));
+  float skyMask = smoothstep(cc_dir_sky_lo, cc_dir_sky_hi, uv1.y);
+  float amount = cc_dir_strength*skyMask*(1.0 - 0.7*env.rainFactor);
+  float dark = amount*(wSun*(1.0 - litSun) + wMoon*(1.0 - litMoon));
+  vec3 tint = mix(vec3_splat(1.0), cc_dir_tint, clamp(2.0*dark, 0.0, 1.0));
+  return tint*(1.0 - dark);
+}
+
+float cc_contact_shadow(vec2 uv1) {
+  float sky = pow(uv1.y, cc_dir_ao_pow);
+  return mix(1.0 - cc_dir_ao, 1.0, max(sky, uv1.x));
+}
+#endif
 
 #endif

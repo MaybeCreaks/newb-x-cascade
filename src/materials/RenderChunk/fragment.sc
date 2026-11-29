@@ -1,7 +1,17 @@
 $input v_color0, v_color1, v_fog, v_refl, v_texcoord0, v_lightmapUV, v_extra
+#include <newb/config.h>
+#ifdef cc_dir_shadow
+  $input v_position
+#endif
 
 #include <bgfx_shader.sh>
 #include <newb/main.sh>
+
+#ifdef cc_dir_shadow
+  uniform vec4 TimeOfDay;
+  uniform vec4 FogColor;
+  uniform vec4 FogAndDistanceControl;
+#endif
 
 SAMPLER2D_AUTOREG(s_MatTexture);
 SAMPLER2D_AUTOREG(s_SeasonsTexture);
@@ -11,6 +21,11 @@ void main() {
   #if defined(DEPTH_ONLY_OPAQUE) || defined(DEPTH_ONLY) || defined(INSTANCING)
     gl_FragColor = vec4(1.0,1.0,1.0,1.0);
     return;
+  #endif
+
+  #ifdef cc_dir_shadow
+    highp vec3 dpx = dFdx(v_position)*1000.0;
+    highp vec3 dpy = dFdy(v_position)*1000.0;
   #endif
 
   vec4 diffuse = texture2D(s_MatTexture, v_texcoord0);
@@ -40,12 +55,23 @@ void main() {
   #endif
 
   diffuse.rgb *= color.rgb;
+
+  #if defined(cc_dir_shadow) && !defined(RENDER_AS_BILLBOARDS)
+    if (v_extra.b < 0.9) {
+      nl_environment env = nlDetectEnvironment(TimeOfDay.x, FogColor.rgb, FogAndDistanceControl.xyz);
+      if (!(env.end || env.nether || env.underwater)) {
+        highp vec3 dp = cross(dpx, dpy);
+        vec3 n = dp/sqrt(max(dot(dp, dp), 0.0000001));
+        n = dot(n, v_position) > 0.0 ? -n : n;
+        diffuse.rgb *= cc_directional_shadow(n, v_lightmapUV, env)*cc_contact_shadow(v_lightmapUV);
+      }
+    }
+  #endif
   diffuse.rgb += glow;
 
   if (v_extra.b > 0.9) {
     diffuse.rgb += v_refl.rgb*v_refl.a;
   } else if (v_refl.a > 0.0) {
-    // reflective effect - only on xz plane
     float dy = abs(dFdy(v_extra.g));
     if (dy < 0.0002) {
       float mask = v_refl.a*(clamp(v_extra.r*10.0,8.2,8.8)-7.8);

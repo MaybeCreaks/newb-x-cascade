@@ -19,6 +19,7 @@ void main() {
     env.end = false;
     env.nether = false;
     env.underwater = v_underwaterRainTimeDay.x > 0.5;
+    env.desert = cc_detect_desert(FogColor.rgb, FogAndDistanceControl.xy);
     env.rainFactor = v_underwaterRainTimeDay.y;
     env.dayFactor = v_underwaterRainTimeDay.w;
     env.fogCol = FogColor.rgb;
