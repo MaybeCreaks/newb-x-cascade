@@ -12,7 +12,7 @@ struct nl_skycolor {
 
 vec3 spectrum(float x) {
   vec3 s = vec3(x-0.5, x, x+0.5);
-  s = smoothstep(1.0,0.0,abs(s));
+  s = 1.0 - smoothstep(0.0,1.0,abs(s));
   return s*s;
 }
 
@@ -60,9 +60,7 @@ nl_skycolor nlOverworldSkyColors(nl_environment env) {
   s.horizon = mix(NL_DAY_HORIZON_COL, NL_NIGHT_HORIZON_COL*f, nightFactor);
   s.horizonEdge = mix(NL_DAY_EDGE_COL, NL_NIGHT_EDGE_COL*f, nightFactor);
 
-  float dawnFactor = 1.0-env.dayFactor*env.dayFactor;
-  dawnFactor *= dawnFactor*dawnFactor;
-  dawnFactor *= mix(1.0, dawnFactor*dawnFactor, nightFactor);
+  float dawnFactor = cc_dawn_factor(env.dayFactor);
   s.zenith = mix(s.zenith, NL_DAWN_ZENITH_COL, dawnFactor);
   s.horizon = mix(s.horizon, NL_DAWN_HORIZON_COL, dawnFactor);
   s.horizonEdge = mix(s.horizonEdge, NL_DAWN_EDGE_COL, dawnFactor);
@@ -79,6 +77,10 @@ nl_skycolor nlOverworldSkyColors(nl_environment env) {
   float desertLum = luminance(s.horizon)/luminance(NL_DAY_HORIZON_COL);
   s.horizon = mix(s.horizon, cc_desert_horizon_col*desertLum, desert);
   s.horizonEdge = mix(s.horizonEdge, cc_desert_edge_col*desertLum, desert);
+
+  s.zenith = mix(s.zenith, cc_deep_zenith_col, env.deepdark);
+  s.horizon = mix(s.horizon, cc_deep_horizon_col, env.deepdark);
+  s.horizonEdge = mix(s.horizonEdge, cc_deep_edge_col, env.deepdark);
 
   if (env.underwater) {
     vec3 underwaterFog = env.fogCol*env.fogCol*NL_UNDERWATER_TINT;
@@ -123,7 +125,7 @@ vec3 renderOverworldSky(nl_skycolor skyCol, nl_environment env, vec3 viewDir, bo
   gradient1 = mix(gradient1*gradient1, 1.0, mg8);
   gradient2 = mix(gradient2, 1.0, mg8);
 
-  float dawnFactor = 1.0-env.dayFactor*env.dayFactor;
+  float dawnFactor = cc_dawn_factor(env.dayFactor);
   float df = mix(1.0, mix(cc_dawn_spread, 1.0, g2.x), dawnFactor*dawnFactor);
   vec3 sky = mix(skyCol.horizon, skyCol.horizonEdge, gradient1*df*df);
   sky = mix(skyCol.zenith, sky, gradient2*df);
@@ -138,17 +140,14 @@ vec3 renderOverworldSky(nl_skycolor skyCol, nl_environment env, vec3 viewDir, bo
     sky *= 1.0 + 15.0*source*(1.0-env.rainFactor);
   }
 
-  float dawnAmt = 1.0 - env.dayFactor*env.dayFactor;
-  dawnAmt *= dawnAmt;
-  dawnAmt *= dawnAmt;
-  dawnAmt *= 1.0 - env.rainFactor;
+  float dawnAmt = cc_dawn_factor(env.dayFactor)*(1.0 - env.rainFactor);
 
   vec2 sxz = vec2(env.sunDir.x, env.sunDir.z);
   vec2 vxz = vec2(viewDir.x, viewDir.z);
   float side = dot(vxz, sxz)/((length(vxz) + 0.0001)*(length(sxz) + 0.0001));
 
-  float belt = smoothstep(-0.02, 0.1, viewDir.y)*smoothstep(0.5, 0.12, viewDir.y);
-  belt *= smoothstep(0.3, -0.7, side);
+  float belt = smoothstep(-0.02, 0.1, viewDir.y)*(1.0 - smoothstep(0.12, 0.5, viewDir.y));
+  belt *= 1.0 - smoothstep(-0.7, 0.3, side);
   sky += cc_dawn_belt_col*(belt*dawnAmt);
 
   float glow = g4.x*mask;
@@ -173,30 +172,26 @@ vec3 renderOverworldSky(nl_skycolor skyCol, nl_environment env, vec3 viewDir, bo
   return sky;
 }
 
-float cc_end_beam(float a, float c, float w) {
-  float d = a - c;
-  d -= 6.2831853*floor(d/6.2831853 + 0.5);
-  return exp(-d*d/(w*w));
-}
-
 vec3 renderEndSky(vec3 horizonCol, vec3 zenithCol, vec3 viewDir, float t) {
   t *= 0.1;
   float a = atan2(viewDir.x, viewDir.z);
   float y = viewDir.y;
 
-  float f = smoothstep(1.0, -0.4, y);
+  float f = 1.0 - smoothstep(-0.4, 1.0, y);
   vec3 sky = mix(zenithCol, horizonCol, f*f);
 
   float hg = 1.0 - smoothstep(0.0, 0.5, abs(y));
   sky += cc_end_glow_col*(hg*hg);
 
-  float rise = smoothstep(-0.05, 0.08, y)*(1.0 - smoothstep(0.3, 1.0, y));
-  float beams = cc_end_beam(a, 0.7, 0.09)*(0.6 + 0.4*sin(3.0*t + 0.3));
-  beams += cc_end_beam(a, 1.9, 0.12)*(0.6 + 0.4*sin(2.3*t + 1.7));
-  beams += cc_end_beam(a, 3.1, 0.08)*(0.6 + 0.4*sin(3.7*t + 2.9));
-  beams += cc_end_beam(a, 4.2, 0.1)*(0.6 + 0.4*sin(2.9*t + 4.1));
-  beams += cc_end_beam(a, 5.3, 0.09)*(0.6 + 0.4*sin(3.3*t + 5.3));
-  sky += cc_end_beam_col*(beams*rise);
+  float w1 = sin(9.0*a + 0.8*t + 1.5*sin(2.0*a - 0.5*t));
+  float w2 = sin(17.0*a - 0.6*t + 2.0*sin(3.0*a + 0.4*t));
+  float w3 = sin(29.0*a + 0.3*t + 1.2*sin(5.0*a - 0.7*t));
+  float curtain = 0.5 + 0.5*(0.55*w1 + 0.3*w2 + 0.15*w3);
+  curtain *= curtain;
+
+  float sway = 0.5 + 0.5*sin(2.0*a + 0.3*t + 1.3*sin(3.0*a - 0.2*t));
+  float span = smoothstep(-0.05, 0.1, y)*(1.0 - 0.55*smoothstep(0.2, 1.0, y));
+  sky += cc_end_wave_col*(curtain*span*(0.25 + 0.75*sway));
 
   return sky;
 }
@@ -274,7 +269,7 @@ vec3 nlRenderGalaxy(vec3 vdir, vec3 fogColor, nl_environment env, float t) {
   gf *= gf*gf;
   gf *= 1.0-0.3*smoothstep(0.2, 0.3, gfmask);
   gf *= 1.0-0.2*smoothstep(0.3, 0.4, gfmask);
-  gf *= 1.0-0.1*smoothstep(0.2, 0.1, gfmask);
+  gf *= 1.0-0.1*(1.0 - smoothstep(0.1, 0.2, gfmask));
   vec3 gfcol = normalize(vec3(n0, cos(2.0*vdir.y), sin(vdir.x+n0)));
   stars += (0.4*gf + 0.012)*mix(vec3(0.5, 0.5, 0.5), gfcol*gfcol, NL_GALAXY_VIBRANCE);
 

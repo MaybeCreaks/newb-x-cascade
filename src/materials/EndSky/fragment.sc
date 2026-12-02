@@ -16,6 +16,7 @@ void main() {
 
     vec3 color = renderEndSky(getEndHorizonCol(), getEndZenithCol(), normalize(v_posTime.xyz), v_posTime.w);
 
+    color += cc_end_stars*diffuse.rgb;
     color = colorCorrection(color);
 
     gl_FragColor = vec4(color, 1.0);

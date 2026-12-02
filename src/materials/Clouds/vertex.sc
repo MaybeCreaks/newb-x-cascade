@@ -36,6 +36,7 @@ void main() {
   env.nether = false;
   env.underwater = false;
   env.desert = cc_detect_desert(FogColor.rgb, FogAndDistanceControl.xy);
+  env.deepdark = 0.0;
   env.rainFactor = rain;
   env = calculateSunParams(env, TimeOfDay.x);
 

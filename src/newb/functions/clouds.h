@@ -29,8 +29,7 @@ vec3 nlCloudBox(nl_skycolor skycol, float h, float rain, float dayFactor) {
   vec3 top = skycol.horizonEdge + cc_cloud_lift*skycol.horizon;
   vec3 under = skycol.zenith*cc_cloud_under + skycol.horizonEdge*cc_cloud_under_edge;
   vec3 c = mix(under, top, smoothstep(0.0, 1.0, h));
-  float dawn = 1.0 - dayFactor*dayFactor;
-  dawn *= dawn;
+  float dawn = cc_dawn_factor(dayFactor);
   c += cc_cloud_dawn_col*(dawn*h);
   c *= mix(0.45, 1.0, smoothstep(-0.25, 0.15, dayFactor));
   return c*(1.0 - 0.8*rain);
@@ -40,7 +39,7 @@ vec4 renderCloudsSimple(nl_skycolor skycol, vec3 pos, highp float t, float rain)
   pos.xz *= NL_CLOUD1_SCALE;
   float d = cloudNoise2D(pos.xz, t, rain);
   vec4 col = vec4(skycol.horizonEdge + skycol.zenith, smoothstep(0.1,0.6,d));
-  col.rgb += 1.5*dot(col.rgb, vec3(0.3,0.4,0.3))*smoothstep(0.6,0.2,d)*col.a;
+  col.rgb += 1.5*dot(col.rgb, vec3(0.3,0.4,0.3))*(1.0-smoothstep(0.2,0.6,d))*col.a;
   col.rgb *= 1.0 - 0.8*rain;
   return col;
 }
@@ -165,7 +164,7 @@ vec4 nlCloudAuroraReflection(nl_skycolor skycol, nl_environment env, vec3 viewDi
   vec4 refl = vec4_splat(0.0);
 
   #ifdef NL_AURORA
-    vec4 aurora = renderAurora(cloudPos.xyy, t, env.rainFactor, smoothstep(0.2, -0.2, env.dayFactor));
+    vec4 aurora = renderAurora(cloudPos.xyy, t, env.rainFactor, (1.0 - smoothstep(-0.2, 0.2, env.dayFactor)));
     aurora.a *= fade;
     refl = vec4(2.0*aurora.rgb*aurora.a, aurora.a);
   #endif

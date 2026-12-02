@@ -37,11 +37,10 @@ void main() {
       tilt = degToRad( NL_MOON_PATH_TILT);
       yaw = degToRad(NL_MOON_PATH_YAW);
     }
-    pos.xz = mul(rmat2(angle + 0.5*st), pos.xz);
+    pos.xz = mul(rmat2(angle + cc_sunmoon_spin*st), pos.xz);
 
     vec4 wpos = vec4(dist, 70.0*pos.xz, 1.0);
 
-    // TODO: Combine these into single mat?
     wpos.xy = mul(rmat2(st), -wpos.xy);
     wpos.yz = mul(rmat2(tilt), wpos.yz);
     wpos.xz = mul(rmat2(yaw), wpos.xz);

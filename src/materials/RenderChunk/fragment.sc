@@ -62,7 +62,7 @@ void main() {
       if (!(env.end || env.nether || env.underwater)) {
         highp vec3 dp = cross(dpx, dpy);
         vec3 n = dp/sqrt(max(dot(dp, dp), 0.0000001));
-        n = dot(n, v_position) > 0.0 ? -n : n;
+        n = mix(n, -n, step(0.0, dot(n, v_position)));
         diffuse.rgb *= cc_directional_shadow(n, v_lightmapUV, env)*cc_contact_shadow(v_lightmapUV);
       }
     }

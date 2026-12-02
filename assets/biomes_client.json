@@ -14,6 +14,9 @@
     },
     "desert": {
       "fog_identifier": "newb:fog_desert"
+    },
+    "deep_dark": {
+      "fog_identifier": "newb:fog_deep_dark"
     }
   }
 }

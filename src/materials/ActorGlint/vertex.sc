@@ -54,8 +54,7 @@ void main() {
     fogColor.a = nlRenderFogFade(relativeDist, FogColor.rgb, FogControl.xy);
 
     if (env.nether) {
-      // blend fog with void color
-      fogColor.rgb = colorCorrectionInv(FogColor.rgb);
+      fogColor.rgb = nlNetherFog(FogColor.rgb, viewDir);
     }
 
     vec3 light = nlEntityLighting(skycol, env, a_position, a_normal, worldPosition.xyz, World, TileLightColor, OverlayColor, skycol.horizonEdge, ViewPositionAndTime.w, TimeOfDay.x, RenderDistance.x, CameraPosition.xyz);

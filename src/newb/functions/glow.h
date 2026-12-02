@@ -4,9 +4,6 @@
 #include "sky.h"
 
 vec3 glowDetect(vec4 diffuse) {
-  // Texture alpha: diffuse.a
-  // 252/255 = max glow
-  // 253/255 = partial glow
   if (diffuse.a > 0.988 && diffuse.a < 0.993) {
     vec3 glow = diffuse.rgb * diffuse.rgb;
     if (diffuse.a > 0.989) {
@@ -22,7 +19,6 @@ vec3 glowDetectC(sampler2D tex, vec2 uv) {
 }
 
 vec3 glowDetectD(sampler2D tex, vec2 uv, vec2 offset, vec2 st) {
-  // edge fix. dont sample from outside bounds
   offset *= step(offset*st, vec2_splat(0.0));
 
   return glowDetectC(tex, uv+offset);
@@ -31,15 +27,9 @@ vec3 glowDetectD(sampler2D tex, vec2 uv, vec2 offset, vec2 st) {
 vec3 nlGlow(sampler2D tex, vec2 uv, float shimmer) {
   vec3 glow = glowDetectC(tex, uv);
   #ifdef NL_GLOW_LEAK
-    // glow leak is done by interpolating 8 surrounding pixels
-    // c3 c4 c5
-    // c2    c6
-    // c1 c8 c7
     vec2 texSize = vec2(textureSize(tex, 0));
     vec2 offset = 1.0 / texSize;
 
-    // detect edge pixel and direction (assuming 64x32 texture atlas)
-    // 0.01 extra offset to fix precision issue on some devices
     float boundSize = texSize.x/64.0;
     vec2 st = boundSize*fract(64.0*uv*(texSize/texSize.x)) - 0.5*boundSize;
     st = sign(st)*step(vec2_splat(0.5*boundSize-1.01), abs(st));
@@ -55,22 +45,12 @@ vec3 nlGlow(sampler2D tex, vec2 uv, float shimmer) {
 
     vec2 p = uv * texSize;
     vec2 u = fract(p);
-    //u *= u*(3.0 - 2.0*u);
     vec2 v = 1.0 - u;
 
-    // corners
     vec3 g = mix(mix(c1, c3, u.y), mix(c7, c5, u.y), u.x);
 
-    /*
-    g = max(
-      max(c1*min(v.x,v.y), c3*min(v.x,u.y)),
-      max(c5*min(u.x,u.y), c7*min(u.x,v.y))
-    );*/
-
-    // sides
     g = max(g, max(max(c2*v.x, c4*u.y), max(c6*u.x, c8*v.y)));
 
-    // apply attuenation and add to glow
     g = ((g*0.7 + 0.2)*g + 0.1)*g;
     glow = max(glow, g*NL_GLOW_LEAK);
   #endif
@@ -79,7 +59,8 @@ vec3 nlGlow(sampler2D tex, vec2 uv, float shimmer) {
     glow *= shimmer;
   #endif
 
-  return glow * NL_GLOW_TEX;
+  glow *= NL_GLOW_TEX;
+  return max(mix(vec3_splat(luminance(glow)), glow, cc_glow_sat), vec3_splat(0.0))*cc_glow_gain;
 }
 
 #ifdef NL_GLOW_SHIMMER

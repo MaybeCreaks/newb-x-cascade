@@ -6,13 +6,15 @@ float nlRenderFogFade(float relativeDist, vec3 FOG_COLOR, vec2 FOG_CONTROL) {
     float fade = smoothstep(FOG_CONTROL.x, FOG_CONTROL.y, relativeDist);
 
     float density = NL_MIST_DENSITY*(19.0 - 18.0*FOG_COLOR.g);
-    float dawn = clamp(3.0*(FOG_COLOR.r-FOG_COLOR.b), 0.0, 1.0)*(1.0 - float(detectNether(FOG_COLOR, FOG_CONTROL)));
+    float dawn = clamp(3.0*(FOG_COLOR.r-FOG_COLOR.b), 0.0, 1.0);
+    dawn *= dawn*(1.0 - float(detectNether(FOG_COLOR, FOG_CONTROL)));
     density *= 1.0 + cc_dawn_fog*dawn;
     density *= 1.0 + cc_desert_fog*cc_detect_desert(FOG_COLOR, FOG_CONTROL);
+    density *= 1.0 + cc_deep_fog*cc_detect_deepdark(FOG_COLOR, FOG_CONTROL);
     fade += (1.0-fade)*(0.3-0.3*exp(-relativeDist*relativeDist*density));
     fade += (1.0-fade)*(cc_end_fog*float(detectEnd(FOG_COLOR))*relativeDist*relativeDist);
 
-    return NL_FOG * fade;
+    return NL_FOG * fade * mix(1.0, cc_water_fog, float(detectUnderwater(FOG_COLOR, FOG_CONTROL)));
   #else
     return 0.0;
   #endif
