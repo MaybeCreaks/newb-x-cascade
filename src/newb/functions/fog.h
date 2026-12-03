@@ -11,8 +11,14 @@ float nlRenderFogFade(float relativeDist, vec3 FOG_COLOR, vec2 FOG_CONTROL) {
     density *= 1.0 + cc_dawn_fog*dawn;
     density *= 1.0 + cc_desert_fog*cc_detect_desert(FOG_COLOR, FOG_CONTROL);
     density *= 1.0 + cc_deep_fog*cc_detect_deepdark(FOG_COLOR, FOG_CONTROL);
+    float pale = cc_detect_palegarden(FOG_COLOR, FOG_CONTROL);
+    density *= 1.0 + cc_pale_fog*pale;
+    float warped = cc_detect_warped(FOG_COLOR)*float(detectNether(FOG_COLOR, FOG_CONTROL));
+    density *= 1.0 + cc_warped_fog*warped;
     fade += (1.0-fade)*(0.3-0.3*exp(-relativeDist*relativeDist*density));
     fade += (1.0-fade)*(cc_end_fog*float(detectEnd(FOG_COLOR))*relativeDist*relativeDist);
+    fade += (1.0-fade)*(cc_pale_fog_min*pale*relativeDist);
+    fade += (1.0-fade)*(cc_warped_fog_min*warped*relativeDist);
 
     return NL_FOG * fade * mix(1.0, cc_water_fog, float(detectUnderwater(FOG_COLOR, FOG_CONTROL)));
   #else

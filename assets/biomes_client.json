@@ -17,6 +17,9 @@
     },
     "deep_dark": {
       "fog_identifier": "newb:fog_deep_dark"
+    },
+    "pale_garden": {
+      "fog_identifier": "newb:fog_pale_garden"
     }
   }
 }

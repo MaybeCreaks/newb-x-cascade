@@ -9,6 +9,7 @@ struct nl_environment {
   bool underwater;
   float desert;
   float deepdark;
+  float palegarden;
   float rainFactor;
   float dayFactor;
   vec3 sunDir;
@@ -42,6 +43,14 @@ float cc_dawn_factor(float d) {
   return 1.0 - x*x*(3.0 - 2.0*x);
 }
 
+float cc_detect_warped(vec3 fogCol) {
+  float r = fogCol.r + 0.0001;
+  float purple = smoothstep(0.55, 0.8, fogCol.b/r);
+  float lowGreen = 1.0 - smoothstep(0.35, 0.6, fogCol.g/r);
+  float lit = smoothstep(0.02, 0.05, fogCol.r);
+  return purple*lowGreen*lit;
+}
+
 float cc_desert_window(vec2 FOG_CONTROL) {
   return smoothstep(0.76, 0.80, FOG_CONTROL.y)*(1.0 - smoothstep(0.90, 0.94, FOG_CONTROL.y));
 }
@@ -58,6 +67,15 @@ float cc_deepdark_window(vec2 FOG_CONTROL) {
 float cc_detect_deepdark(vec3 FOG_COLOR, vec2 FOG_CONTROL) {
   float other = float(detectEnd(FOG_COLOR) || detectNether(FOG_COLOR, FOG_CONTROL) || detectUnderwater(FOG_COLOR, FOG_CONTROL));
   return cc_deepdark_window(FOG_CONTROL)*(1.0 - other);
+}
+
+float cc_palegarden_window(vec2 FOG_CONTROL) {
+  return smoothstep(0.39, 0.42, FOG_CONTROL.y)*(1.0 - smoothstep(0.48, 0.51, FOG_CONTROL.y))*smoothstep(0.02, 0.05, FOG_CONTROL.x);
+}
+
+float cc_detect_palegarden(vec3 FOG_COLOR, vec2 FOG_CONTROL) {
+  float other = float(detectEnd(FOG_COLOR) || detectNether(FOG_COLOR, FOG_CONTROL) || detectUnderwater(FOG_COLOR, FOG_CONTROL));
+  return cc_palegarden_window(FOG_CONTROL)*(1.0 - other);
 }
 
 float detectRain(vec3 FOG_CONTROL) {
@@ -98,6 +116,7 @@ nl_environment nlDetectEnvironment(float TIME_OF_DAY, vec3 FOG_COLOR, vec3 FOG_C
   env.rainFactor = detectRain(FOG_CONTROL.xyz);
   env.desert = cc_detect_desert(FOG_COLOR, FOG_CONTROL.xy);
   env.deepdark = cc_detect_deepdark(FOG_COLOR, FOG_CONTROL.xy);
+  env.palegarden = cc_detect_palegarden(FOG_COLOR, FOG_CONTROL.xy);
   env.fogCol = FOG_COLOR;
   env = calculateSunParams(env, TIME_OF_DAY);
   return env;

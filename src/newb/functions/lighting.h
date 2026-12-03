@@ -50,6 +50,7 @@ vec3 nlLighting(
 
     lum = luminance(light);
     light += skycol.horizon/(1.0+lum);
+    light *= mix(vec3_splat(1.0), cc_warped_tint, cc_detect_warped(env.fogCol)*float(env.nether));
 
   } else {
     float nightFactor = step(env.dayFactor, 0.0);
@@ -93,6 +94,7 @@ vec3 nlLighting(
     float inShadow = clamp(1.0 - shadow, 0.0, 1.0);
     light += cc_shadow_tint*(inShadow*uv1.y*(1.0 - 0.8*dawnFactor));
     light += cc_deep_ambient_col*(env.deepdark*gameBrightness);
+    light *= 1.0 - cc_pale_dark*env.palegarden;
 
   }
 
@@ -141,6 +143,7 @@ vec3 nlEntityLighting(nl_skycolor skycol, nl_environment env, vec3 pos, vec4 nor
 
     lum = luminance(light);
     light += skycol.horizon/(1.0+lum);
+    light *= mix(vec3_splat(1.0), cc_warped_tint, cc_detect_warped(env.fogCol)*float(env.nether));
   } else {
     tl = max(tl-0.08, 0.0);
     tl *= 4.0*tl;
@@ -164,6 +167,7 @@ vec3 nlEntityLighting(nl_skycolor skycol, nl_environment env, vec3 pos, vec4 nor
 
     float keyFacing = smoothstep(-0.35, 0.35, dot(N, keyDir));
     light *= mix(1.0, mix(cc_entity_shade, 1.0, keyFacing), l*(1.0 - env.rainFactor));
+    light *= 1.0 - cc_pale_dark*env.palegarden;
   }
 
   vec3 torchColor;

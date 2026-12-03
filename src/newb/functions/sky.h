@@ -41,6 +41,10 @@ nl_skycolor nlNetherSkyColors(nl_environment env) {
   s.zenith = cc_nether_zenith_col;
   s.horizon = cc_nether_horizon_col;
   s.horizonEdge = cc_nether_edge_col;
+  float warped = cc_detect_warped(env.fogCol);
+  s.zenith = mix(s.zenith, cc_warped_zenith_col, warped);
+  s.horizon = mix(s.horizon, cc_warped_horizon_col, warped);
+  s.horizonEdge = mix(s.horizonEdge, cc_warped_edge_col, warped);
   return s;
 }
 
@@ -48,8 +52,11 @@ vec3 nlNetherFog(vec3 fogCol, vec3 viewDir) {
   vec3 f = colorCorrectionInv(fogCol);
   float h = clamp(0.5 - 0.5*viewDir.y, 0.0, 1.0);
   vec3 hue = f/(luminance(f) + 0.0001);
+  float warped = cc_detect_warped(fogCol);
   vec3 base = mix(cc_nether_fog_low, cc_nether_fog_high, h);
-  return base*mix(vec3_splat(1.0), hue, cc_nether_biome_keep)*cc_nether_fog_gain;
+  vec3 warpedBase = mix(cc_warped_fog_low, cc_warped_fog_high, h);
+  base = mix(base, warpedBase, warped);
+  return base*mix(vec3_splat(1.0), hue, cc_nether_biome_keep*(1.0 - warped))*cc_nether_fog_gain;
 }
 
 nl_skycolor nlOverworldSkyColors(nl_environment env) {
@@ -77,6 +84,11 @@ nl_skycolor nlOverworldSkyColors(nl_environment env) {
   float desertLum = luminance(s.horizon)/luminance(NL_DAY_HORIZON_COL);
   s.horizon = mix(s.horizon, cc_desert_horizon_col*desertLum, desert);
   s.horizonEdge = mix(s.horizonEdge, cc_desert_edge_col*desertLum, desert);
+
+  float paleScale = clamp(luminance(s.horizon)/luminance(NL_DAY_HORIZON_COL), 0.3, 1.0);
+  s.zenith = mix(s.zenith, cc_pale_zenith_col*paleScale, env.palegarden);
+  s.horizon = mix(s.horizon, cc_pale_horizon_col*paleScale, env.palegarden);
+  s.horizonEdge = mix(s.horizonEdge, cc_pale_edge_col*paleScale, env.palegarden);
 
   s.zenith = mix(s.zenith, cc_deep_zenith_col, env.deepdark);
   s.horizon = mix(s.horizon, cc_deep_horizon_col, env.deepdark);

@@ -10,7 +10,7 @@
 #define NL_SUNLIGHT_INTENSITY 4.4
 #define NL_TORCHLIGHT_INTENSITY 1.0
 #define NL_SHADOW_INTENSITY 0.86
-#define NL_MIN_LIGHTING_BOOST 2.2
+#define NL_MIN_LIGHTING_BOOST 1.8
 
 #define NL_NETHER_AMBIENT vec3(3.2,1.5,1.3)
 #define NL_END_AMBIENT vec3(2.0,1.3,2.8)
@@ -165,6 +165,14 @@
 #define cc_nether_fog_gain 1.0
 
 #define cc_nether_biome_keep 0.15
+#define cc_warped_fog_low vec3(0.113,0.731,0.515)
+#define cc_warped_fog_high vec3(0.030,0.267,0.235)
+#define cc_warped_zenith_col vec3(0.1,0.55,0.5)
+#define cc_warped_horizon_col vec3(0.25,1.4,1.1)
+#define cc_warped_edge_col vec3(0.4,1.9,1.5)
+#define cc_warped_tint vec3(0.4,1.15,1.0)
+#define cc_warped_fog 2.2
+#define cc_warped_fog_min 0.3
 #define cc_nether_rim_col vec3(1.6,0.6,0.25)
 #define cc_end_glow_col vec3(0.15,0.04,0.3)
 #define cc_end_wave_col vec3(1.0,0.25,1.9)
@@ -183,6 +191,14 @@
 #define cc_deep_torch_col vec3(0.15,0.95,1.4)
 #define cc_deep_torch_gain 0.5
 #define cc_deep_fog 1.5
+#define cc_pale_zenith_col vec3(0.014,0.008,0.005)
+#define cc_pale_horizon_col vec3(0.103,0.050,0.024)
+#define cc_pale_edge_col vec3(0.160,0.079,0.035)
+#define cc_pale_dark 0.6
+#define cc_pale_fog 3.5
+#define cc_pale_fog_min 0.35
+#define cc_eyeblossom_glow 2.2
+#define cc_eye_gain 1.6
 #define cc_end_rim_col vec3(1.4,0.5,1.8)
 #define cc_desert_zenith_col vec3(1.815,0.908,0.626)
 #define cc_desert_horizon_col vec3(3.351,2.327,1.085)

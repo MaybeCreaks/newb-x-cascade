@@ -7,10 +7,11 @@ $input v_color0, v_color1, v_fog, v_refl, v_texcoord0, v_lightmapUV, v_extra
 #include <bgfx_shader.sh>
 #include <newb/main.sh>
 
+uniform vec4 FogColor;
+uniform vec4 FogAndDistanceControl;
+
 #ifdef cc_dir_shadow
   uniform vec4 TimeOfDay;
-  uniform vec4 FogColor;
-  uniform vec4 FogAndDistanceControl;
 #endif
 
 SAMPLER2D_AUTOREG(s_MatTexture);
@@ -42,6 +43,10 @@ void main() {
   #endif
 
   vec3 glow = nlGlow(s_MatTexture, v_texcoord0, v_extra.a);
+
+  float pale = cc_detect_palegarden(FogColor.rgb, FogAndDistanceControl.xy);
+  float blossom = smoothstep(0.5, 0.7, diffuse.r)*smoothstep(0.25, 0.45, diffuse.r - diffuse.b);
+  glow += (pale*blossom*cc_eyeblossom_glow)*(diffuse.rgb*diffuse.rgb);
 
   diffuse.rgb *= diffuse.rgb;
 
